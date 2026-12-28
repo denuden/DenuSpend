@@ -36,7 +36,7 @@ An Android app that tracks your spending habits and keeps a history of it. No mo
 - **Where your money went.** Budget opens with the answer for any range: everything that really left your wallets (spending, card bills and other money out) next to what came in, a few plain sentences on how it went, and a "Where it went wrong" list. Going over an allowance shows in red, and spending on a day with no allowance is marked "unplanned" in amber.
 - **Budget insights.** Spending vs. allowance for any range (last 7 days, this month, last 6 months, a custom range…), a spending pie, a per-category and per-wallet breakdown, and a comparison with the period before. Tap a category to see its days, weekdays and months.
 - **History.** Every day grouped by month, with each day's transactions in a sheet. Edit or delete anything.
-- **Account.** Email sign-in with verification and password reset, profile photo and name, change email or password, and full account deletion (removes all your data).
+- **Account.** Email or Google sign-in, email verification and password reset, profile photo and name, change email or password, and full account deletion (removes all your data).
 
 ## Tech stack
 - **Kotlin**, **Jetpack Compose**, **Material 3**

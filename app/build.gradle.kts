@@ -17,8 +17,8 @@ android {
         applicationId = "com.gmail.vondenuelle.denuspend"
         minSdk = 29
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.7.3"
+        versionCode = 17
+        versionName = "1.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -183,6 +183,11 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.analytics)
 //    implementation(libs.firebase.pnv)
+
+//    Google sign-in
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
 //    Appcompat
     implementation(libs.appcompat)

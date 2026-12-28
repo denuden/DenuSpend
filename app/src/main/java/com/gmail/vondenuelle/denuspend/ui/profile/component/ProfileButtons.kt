@@ -69,6 +69,7 @@ private fun ProfileButtonsPreview() {
 @Composable
 fun ProfileButtons(
     modifier: Modifier = Modifier,
+    hasPassword: Boolean = true, // Google-only accounts have none, so the password and email rows are hidden
     onEditProfile: () -> Unit,
     onUpdatePassword: () -> Unit,
     onUpdateEmail: () -> Unit,
@@ -107,18 +108,20 @@ fun ProfileButtons(
 
                 Spacer(modifier = Modifier.height(16.dp))
                 SectionLabel(stringResource(R.string.profile_section_account))
-                ProfileRow(
-                    icon = Icons.Filled.Lock,
-                    label = stringResource(R.string.profile_row_update_password),
-                    onClick = onUpdatePassword
-                )
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                ProfileRow(
-                    icon = Icons.Filled.Email,
-                    label = stringResource(R.string.profile_row_update_email),
-                    onClick = onUpdateEmail
-                )
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                if (hasPassword) {
+                    ProfileRow(
+                        icon = Icons.Filled.Lock,
+                        label = stringResource(R.string.profile_row_update_password),
+                        onClick = onUpdatePassword
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    ProfileRow(
+                        icon = Icons.Filled.Email,
+                        label = stringResource(R.string.profile_row_update_email),
+                        onClick = onUpdateEmail
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                }
                 ProfileRow(
                     icon = Icons.AutoMirrored.Filled.Logout,
                     label = stringResource(R.string.profile_row_sign_out),

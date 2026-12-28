@@ -136,13 +136,29 @@ class ProfileViewModel @Inject constructor(
                 it.copy(showDeleteAccountDialog = event.value)
             }
 
-            // Step 2 of deleting: closes the info dialog and opens the password + slide sheet
+            // Step 2 of deleting: closes the info dialog and opens the password (or Google account) + slide sheet
             is ProfileScreenEvents.OnShowDeleteConfirmSheet -> _stateFlow.update {
                 it.copy(
                     showDeleteAccountDialog = false,
                     showDeleteConfirmSheet = event.value,
-                    password = ""
+                    password = "",
+                    googleIdToken = ""
                 )
+            }
+
+            is ProfileScreenEvents.OnConfirmWithGoogle -> {
+                if (_stateFlow.value.isLoading) return
+                _stateFlow.update { it.copy(isLoading = true) }
+                viewModelScope.launch {
+                    try {
+                        // Null means the user closed the picker, so the slider stays locked
+                        val idToken = profileRepository.reauthenticateWithGoogle(event.activity)
+                        _stateFlow.update { it.copy(isLoading = false, googleIdToken = idToken.orEmpty()) }
+                    } catch (e: Exception) {
+                        _stateFlow.update { it.copy(isLoading = false) }
+                        onError(e)
+                    }
+                }
             }
 
             is ProfileScreenEvents.OnDeleteAccount -> {
@@ -152,22 +168,28 @@ class ProfileViewModel @Inject constructor(
                 viewModelScope.launch {
                     try {
                         // Deleting also signs out, so AppRoot swaps to the auth screens on its own
-                        profileRepository.deleteAccount(
-                            LoginRequest(
-                                email = current.profile?.email.orEmpty(),
-                                password = current.password
+                        if (current.profile?.hasPassword == false) {
+                            profileRepository.deleteAccountWithGoogle(current.googleIdToken)
+                        } else {
+                            profileRepository.deleteAccount(
+                                LoginRequest(
+                                    email = current.profile?.email.orEmpty(),
+                                    password = current.password
+                                )
                             )
-                        )
+                        }
                         _stateFlow.update {
                             it.copy(
                                 isLoading = false,
                                 showDeleteConfirmSheet = false,
-                                password = ""
+                                password = "",
+                                googleIdToken = ""
                             )
                         }
                     } catch (e: Exception) {
-                        // Sheet stays open so the user can retry; the slider springs back once loading ends
-                        _stateFlow.update { it.copy(isLoading = false) }
+                        // Sheet stays open so the user can retry; the slider springs back once loading ends.
+                        // Google-only users choose their account again, since the token may have expired.
+                        _stateFlow.update { it.copy(isLoading = false, googleIdToken = "") }
                         onError(e)
                     }
                 }

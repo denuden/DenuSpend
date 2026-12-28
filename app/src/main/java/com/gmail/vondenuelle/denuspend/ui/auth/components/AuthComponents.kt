@@ -2,7 +2,6 @@ package com.gmail.vondenuelle.denuspend.ui.auth.components
 
 import android.graphics.BlurMaskFilter
 import android.graphics.RectF
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,28 +16,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,7 +77,7 @@ fun AuthHeader(title: String, subtitle: String) {
 
 /** Primary full-width button with the soft primary-colored glow behind it. */
 @Composable
-fun AuthGlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AuthGlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colorPrimary = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
     Box(
         modifier = modifier
@@ -122,6 +113,7 @@ fun AuthGlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
     ) {
         Button(
             onClick = onClick,
+            enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.extraLarge,
             elevation = ButtonDefaults.buttonElevation(0.dp),
@@ -135,16 +127,9 @@ fun AuthGlowButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
     }
 }
 
-/**
- * "Or continue with" divider plus one row of icon-only Google, Facebook and phone buttons.
- * They are not wired yet, so tapping one shows a "Coming soon" toast.
- */
+/** "Or continue with" divider plus the Google button. Facebook and phone sign-in aren't built, so they have no button. */
 @Composable
-fun SocialSignInButtons() {
-    val context = LocalContext.current
-    val comingSoon = stringResource(R.string.lbl_coming_soon)
-    val onClick = { Toast.makeText(context, comingSoon, Toast.LENGTH_SHORT).show() }
-
+fun SocialSignInButtons(enabled: Boolean, onGoogleClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -163,45 +148,10 @@ fun SocialSignInButtons() {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            SocialButton(
-                description = stringResource(R.string.lbl_google),
-                painter = painterResource(R.drawable.ic_google_neutral_rd_na),
-                onClick = onClick
-            )
-            SocialButton(
-                description = stringResource(R.string.lbl_facebook),
-                painter = painterResource(R.drawable.ic_facebook_logo),
-                onClick = onClick
-            )
-            SocialButton(
-                description = stringResource(R.string.lbl_contact_number),
-                imageVector = Icons.Filled.PhoneAndroid,
-                onClick = onClick
-            )
-        }
-    }
-}
-
-// Brand logos (painter) are the official assets drawn as-is, since they already are 40dp circles.
-// The phone icon (imageVector) gets a tonal 40dp circle so all three match.
-@Composable
-private fun SocialButton(
-    description: String,
-    onClick: () -> Unit,
-    painter: Painter? = null,
-    imageVector: ImageVector? = null,
-) {
-    if (painter != null) {
-        IconButton(onClick = onClick) {
-            Icon(painter = painter, contentDescription = description, modifier = Modifier.size(40.dp), tint = Color.Unspecified)
-        }
-    } else if (imageVector != null) {
-        FilledTonalIconButton(onClick = onClick) {
-            Icon(imageVector = imageVector, contentDescription = description, tint = MaterialTheme.colorScheme.primary)
-        }
+        GoogleButton(
+            text = stringResource(R.string.lbl_continue_with_google),
+            onClick = onGoogleClick,
+            enabled = enabled
+        )
     }
 }

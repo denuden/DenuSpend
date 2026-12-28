@@ -9,4 +9,6 @@ data class UserModel(
     val email : String = "",
     val photo : String = "",
     val isEmailVerified : Boolean = false,
+    // False for accounts that only use Google, so Profile can skip everything that asks for a password
+    val hasPassword : Boolean = true,
 )

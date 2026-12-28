@@ -19,6 +19,15 @@
   - `ui/common/components/AppTextField.kt` is the app-wide field (label above, the placeholder inside instead of a floating label, red border and message on error, decorative leading icon, built-in password toggle, `onImeAction` for Done). It's also used in Profile and `EmailActionActivity`.
   - `ui/auth/components/AuthComponents.kt` has `AuthHeader`, `AuthGlowButton` and `SocialSignInButtons`, shared by Login, Register and Forgot password.
 - **Logo placeholder:** `AuthHeader` shows a wallet icon in a `primaryContainer` circle. Swap that `Box` for an `Image` when a real logo exists (see the comment in `AuthComponents.kt`).
-- **Social buttons are hidden (1.7.2)** on Login and Register (the `SocialSignInButtons()` call is commented out) until Google, Facebook and phone sign-in are built. They are placeholders: one row of icon-only buttons using the official Google (`ic_google_neutral_rd_na`, icon-only asset) and Facebook (`ic_facebook_logo`) drawables as-is, plus a tonal phone button. Each shows a "Coming soon" toast until it's wired up.
+- **Google sign-in (1.8.0)** is the only social button. Facebook and phone aren't built, and their placeholder buttons were removed.
+  - Flow: `GoogleButton` → `OnLoginWithGoogle(activity)` → `AuthRepository.loginWithGoogle` → `FirebaseAuthServiceImpl.loginWithGoogle`. `GoogleAccountPicker` (Credential Manager) returns an ID token, `signInWithCredential` signs in, then it's the same path as email login (`syncUserDoc`, `OnLoginOrRegisterCompleted`, wallet setup).
+  - The Activity is passed in the event because the picker draws over it. It's never stored.
+  - **Client ID:** `default_web_client_id` is generated from `google-services.json` (git-ignored). Debug and release are separate Firebase apps, each with its own SHA-1. A new signing key needs its SHA-1 added and the file downloaded again.
+  - **Gotcha:** Android can report a setup mistake (e.g. a wrong SHA-1) as cancelled. "I picked an account and nothing happened" means check the SHA-1 and Logcat.
+  - Errors: `googleSignInErrorRes` returns the message, or null for a closed picker. Google's own screens usually handle "no account" and "offline" before the app sees them.
+  - `isGoogleSigningIn` stays true after success on purpose, so the loading dialog covers the wallet check until AppRoot swaps screens.
+  - Same email = same account is Firebase's own behaviour, with no linking code. A verified email keeps its password. An unverified one is taken over by Google and loses its password.
+  - Sign-out clears the Google choice first, then signs out of Firebase, because signing out closes the screen and cancels its coroutine.
+- **`FirebaseUser.toUserModel()`** (`FirebaseUserMapper.kt`) is the one place a Firebase user becomes a `UserModel`. `hasPassword` is false only for Google-only accounts. The photo is the account's own, else the Google one at 400px (Google's default 96px is blurry).
 - **Insets:** auth screens use `safeDrawing.only(Top + Bottom)`. Don't use `safeContentPadding()`, because it adds gesture-nav side insets and makes the form narrow.
 - **Colors:** fields and the back button use `surfaceContainerLowest` (white in light mode, dark in dark mode). Never `Color.White`.

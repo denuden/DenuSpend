@@ -45,7 +45,7 @@ Type-safe Navigation Compose, with routes defined as `@Serializable` objects/cla
 - Models used with Firestore or Gson must be `@Keep`, or must be covered by the package `-keep` rules there. A missing `@Keep` shows up only in release, as empty or default objects.
 
 ## What's done
-- Auth: sign in and register both using email with firebase is working. Forgot password is working as well
+- Auth: sign in and register using email or Google with firebase is working. Forgot password is working as well
 - Profile: All modules in profile screen works such as picture and display name, update password, update email, delete account, sign out
 - Budget Screen (from bottom nav bar): Only the budget dashboard works. The main graph along with transactions number per category and filter by range of date works too. Not yet finished. ( will be discuess with you along with other features)
 - Add Screen (from bottom nav bar): This is transactions of expenses and income. All of this works as intended.
@@ -80,6 +80,7 @@ In terms of theming, we will follow material 3 guidelines as always especially i
 - We don't need to make it super clean code. We need it understandable, easy to read, and easy to edit. Clean code is fine, making it dynamic is fine and you can definitely do it. I just wanted to remind you that coding like that can get out of hand and produce so many files or many codes that won't really get used many times. We're trying to avoid overengineering stuff. BUT, if practicality and if it's the traditional way to do certain feature or coding, then we can make it dynamic or do what you recommend
 - - Do not over-comment. Only comment non-obvious code: one simple line on what it does, then a short technical note. Max 5 sentences.
 ## Notes
+- Specs are in docs/spec/, notes in docs/notes/. Read the matching ones before exploring code.
 - Explanations of how parts of the app work are in docs/notes/. Read the relevant note before exploring the code.
   With that, future sessions read your short note instead of going through all the files again, which saves tokens every time you come back to that topic.
 - Docs/notes are written when we PR (spec-first skill), not after every change.

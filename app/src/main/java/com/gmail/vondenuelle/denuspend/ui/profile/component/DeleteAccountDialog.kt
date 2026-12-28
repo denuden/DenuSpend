@@ -46,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gmail.vondenuelle.denuspend.R
+import com.gmail.vondenuelle.denuspend.ui.auth.components.GoogleButton
 import com.gmail.vondenuelle.denuspend.ui.common.components.AppTextField
 import com.gmail.vondenuelle.denuspend.ui.theme.DenuSpendTheme
 import kotlin.math.roundToInt
@@ -53,6 +54,7 @@ import kotlin.math.roundToInt
 /**
  * Step 2 of deleting the account (step 1 is the info dialog in ProfileScreen).
  * The password re-logs the user in, which Firebase requires before deleting, and the slider is the final confirm.
+ * Google-only users have no password, so they choose their Google account again instead.
  */
 @Composable
 fun DeleteAccountSheet(
@@ -60,6 +62,9 @@ fun DeleteAccountSheet(
     email: String,
     password: String,
     onPasswordChange: (String) -> Unit,
+    hasPassword: Boolean,
+    isGoogleConfirmed: Boolean,
+    onConfirmWithGoogle: () -> Unit,
     isLoading: Boolean,
     onConfirm: () -> Unit,
 ) {
@@ -75,26 +80,40 @@ fun DeleteAccountSheet(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            stringResource(R.string.profile_delete_sheet_text, email),
+            stringResource(
+                if (hasPassword) R.string.profile_delete_sheet_text else R.string.profile_delete_sheet_google_text,
+                email
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(modifier = Modifier.height(16.dp))
-        AppTextField(
-            value = password,
-            onValueChange = onPasswordChange,
-            label = stringResource(R.string.login_lbl_password),
-            placeholder = stringResource(R.string.login_hint_password),
-            leadingIcon = Icons.Filled.Password,
-            isPassword = true,
-            imeAction = ImeAction.Done,
-        )
+        if (hasPassword) {
+            AppTextField(
+                value = password,
+                onValueChange = onPasswordChange,
+                label = stringResource(R.string.login_lbl_password),
+                placeholder = stringResource(R.string.login_hint_password),
+                leadingIcon = Icons.Filled.Password,
+                isPassword = true,
+                imeAction = ImeAction.Done,
+            )
+        } else {
+            GoogleButton(
+                text = stringResource(
+                    if (isGoogleConfirmed) R.string.profile_delete_google_confirmed
+                    else R.string.profile_delete_google_choose
+                ),
+                enabled = !isGoogleConfirmed && !isLoading,
+                onClick = onConfirmWithGoogle
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
         SlideToConfirm(
             text = stringResource(R.string.profile_slide_to_delete),
-            enabled = password.isNotBlank(),
+            enabled = if (hasPassword) password.isNotBlank() else isGoogleConfirmed,
             isLoading = isLoading,
             onConfirm = onConfirm
         )
@@ -211,6 +230,9 @@ private fun DeleteAccountSheetPreview() {
                 email = "user@mail.com",
                 password = "secret",
                 onPasswordChange = {},
+                hasPassword = false,
+                isGoogleConfirmed = false,
+                onConfirmWithGoogle = {},
                 isLoading = false,
                 onConfirm = {},
             )

@@ -3,6 +3,7 @@ package com.gmail.vondenuelle.denuspend.data.remote.services.profile
 import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
+import com.gmail.vondenuelle.denuspend.R
 import com.gmail.vondenuelle.denuspend.data.remote.error.CannotLogoutException
 import com.gmail.vondenuelle.denuspend.data.remote.error.CannotSendEmailVerification
 import com.gmail.vondenuelle.denuspend.data.remote.error.CannotUpdateDetailsException
@@ -14,8 +15,10 @@ import com.gmail.vondenuelle.denuspend.data.remote.models.auth.request.LoginRequ
 import com.gmail.vondenuelle.denuspend.data.remote.models.profile.request.UpdateEmailRequest
 import com.gmail.vondenuelle.denuspend.data.remote.models.profile.request.UpdatePasswordRequest
 import com.gmail.vondenuelle.denuspend.data.remote.models.profile.request.UpdateProfileRequest
+import com.gmail.vondenuelle.denuspend.data.remote.services.auth.GoogleAccountPicker
+import com.gmail.vondenuelle.denuspend.data.remote.services.auth.googleSignInErrorRes
+import com.gmail.vondenuelle.denuspend.data.remote.services.auth.toUserModel
 import com.gmail.vondenuelle.denuspend.domain.models.UserModel
-import com.gmail.vondenuelle.denuspend.utils.orDefault
 import com.gmail.vondenuelle.denuspend.data.remote.services.transaction.FirebaseTransactionServiceImpl.Companion.ALLOWANCE_TEMPLATES_COLLECTION
 import com.gmail.vondenuelle.denuspend.data.remote.services.transaction.FirebaseTransactionServiceImpl.Companion.DAILY_HISTORY
 import com.gmail.vondenuelle.denuspend.data.remote.services.transaction.FirebaseTransactionServiceImpl.Companion.MONTHLY_HISTORY
@@ -28,17 +31,20 @@ import com.google.firebase.FirebaseException
 import com.google.firebase.Timestamp
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.ActionCodeSettings
+import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import java.util.Date
 import javax.inject.Inject
@@ -48,6 +54,7 @@ import javax.inject.Singleton
 class FirebaseProfileServiceImpl @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
     private val firebaseFireStore: FirebaseFirestore,
+    private val googleAccountPicker: GoogleAccountPicker,
     @ApplicationContext private val context: Context,
 ) : ProfileService {
     // Email links open this build's app. packageName already has the ".debug" suffix on debug builds.
@@ -86,6 +93,8 @@ class FirebaseProfileServiceImpl @Inject constructor(
 
     override suspend fun logout() {
         try {
+            // Google first: signing out of Firebase closes the screen, which would cancel this
+            googleAccountPicker.forgetAccount()
             firebaseAuth.signOut()
         } catch (e: FirebaseAuthException) {
             // Firebase-specific errors
@@ -107,13 +116,7 @@ class FirebaseProfileServiceImpl @Inject constructor(
 
             val user = firebaseAuth.currentUser
             if (user != null) {
-                return UserModel(
-                    uid = user.uid,
-                    name = user.displayName.orDefault(),
-                    email = user.email.orDefault(),
-                    isEmailVerified = user.isEmailVerified,
-                    photo = user.photoUrl?.toString().orEmpty()
-                )
+                return user.toUserModel()
             } else {
                 throw NoUserException()
             }
@@ -221,18 +224,50 @@ class FirebaseProfileServiceImpl @Inject constructor(
     }
 
     override suspend fun deleteAccount(request: LoginRequest) {
+        deleteAccount(EmailAuthProvider.getCredential(request.email, request.password))
+    }
+
+    override suspend fun reauthenticateWithGoogle(activity: Context): String? {
+        val user = firebaseAuth.currentUser ?: throw NoUserException()
+        try {
+            val idToken = googleAccountPicker.pickIdToken(activity)
+            // Fails when the chosen account isn't the signed in one
+            user.reauthenticate(GoogleAuthProvider.getCredential(idToken, null)).await()
+            return idToken
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("FirebaseProfileService", "reauthenticateWithGoogle failed", e)
+            val message = googleSignInErrorRes(e) ?: return null
+            throw InvalidCredentialsException(context.getString(message))
+        }
+    }
+
+    override suspend fun deleteAccountWithGoogle(idToken: String) {
+        try {
+            deleteAccount(GoogleAuthProvider.getCredential(idToken, null))
+        } catch (_: InvalidCredentialsException) {
+            // The token lasts about an hour, so it expired if the sheet was left open
+            throw InvalidCredentialsException(context.getString(R.string.error_google_confirm_again))
+        }
+    }
+
+    private suspend fun deleteAccount(credential: AuthCredential) {
         try {
             val user = firebaseAuth.currentUser ?: throw NoUserException()
 
-            // Firebase needs a recent login to delete, so this doubles as the password check
-            val credential = EmailAuthProvider.getCredential(request.email, request.password)
+            // Firebase needs a recent login to delete, so this doubles as the password (or Google account) check
             user.reauthenticate(credential).await()
 
             // Data goes first: once the user is deleted, the security rules block these deletes
             deleteUserData(user.uid)
+            // Before the delete, which signs out and closes the screen (that would cancel this)
+            googleAccountPicker.forgetAccount()
             user.delete().await()
-        } catch (e: FirebaseAuthInvalidCredentialsException) {
-            throw InvalidCredentialsException(e.localizedMessage ?: "Invalid credentials")
+        } catch (_: FirebaseAuthInvalidCredentialsException) {
+            throw InvalidCredentialsException(context.getString(R.string.error_wrong_password))
+        } catch (_: FirebaseNetworkException) {
+            throw Exception(context.getString(R.string.error_no_internet))
         } catch (e: FirebaseAuthRecentLoginRequiredException) {
             throw ReAuthenticateException(
                 e.localizedMessage ?: "Credentials required to do certain actions"
