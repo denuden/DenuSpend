@@ -12,7 +12,6 @@ import com.gmail.vondenuelle.denuspend.data.remote.models.auth.request.EmailRequ
 import com.gmail.vondenuelle.denuspend.data.remote.models.auth.request.LoginRequest
 import com.gmail.vondenuelle.denuspend.data.remote.models.auth.request.RegisterRequest
 import com.gmail.vondenuelle.denuspend.domain.models.UserModel
-import com.gmail.vondenuelle.denuspend.utils.orDefault
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.ActionCodeSettings
@@ -21,7 +20,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.GoogleAuthProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -32,6 +33,7 @@ import javax.inject.Singleton
 @Singleton
 class FirebaseAuthServiceImpl @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
+    private val googleAccountPicker: GoogleAccountPicker,
     @ApplicationContext private val context: Context,
 ) : AuthService {
 
@@ -42,13 +44,7 @@ class FirebaseAuthServiceImpl @Inject constructor(
                 .await()
 
             val user = result.user ?: throw Exception("User is null after login")
-            return UserModel(
-                uid = user.uid,
-                name = user.displayName.orDefault(),
-                email = user.email.orDefault(),
-                isEmailVerified = user.isEmailVerified,
-                photo = user.photoUrl?.toString().orEmpty(),
-            )
+            return user.toUserModel()
         } catch (e: FirebaseAuthException) {
             // Firebase-specific errors
             Log.e("Firebase", e.toString())
@@ -69,6 +65,26 @@ class FirebaseAuthServiceImpl @Inject constructor(
         }
     }
 
+    // Same path for new and existing users: Firebase creates the account, or opens the one with the same email
+    override suspend fun loginWithGoogle(activity: Context): UserModel? {
+        try {
+            val idToken = googleAccountPicker.pickIdToken(activity)
+            val result = firebaseAuth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))
+                .await()
+
+            val user = result.user ?: throw Exception("User is null after login")
+            return user.toUserModel()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("Firebase", e.toString())
+            val message = googleSignInErrorRes(e) ?: return null
+            // The next try starts from the picker again
+            googleAccountPicker.forgetAccount()
+            throw InvalidCredentialsException(context.getString(message))
+        }
+    }
+
     override suspend fun register(request: RegisterRequest): UserModel {
         try {
             // await will suspend until the Firebase task completes
@@ -77,14 +93,7 @@ class FirebaseAuthServiceImpl @Inject constructor(
                     .await()
 
             val user = result.user ?: throw Exception("User is null after login")
-            return UserModel(
-                uid = user.uid,
-                name = user.displayName.orDefault(),
-                email = user.email.orDefault(),
-                isEmailVerified = user.isEmailVerified,
-                photo = user.photoUrl?.toString().orEmpty(),
-
-                )
+            return user.toUserModel()
         } catch (e: FirebaseException) {
             // The project's password policy fails with a raw "PASSWORD_DOES_NOT_MEET_REQUIREMENTS" message, so it gets a readable one
             if (e.localizedMessage?.contains("PASSWORD_DOES_NOT_MEET_REQUIREMENTS") == true) {
@@ -126,13 +135,7 @@ class FirebaseAuthServiceImpl @Inject constructor(
             if (user != null) {
                 user.getIdToken(false).await()
                 
-                return UserModel(
-                    uid = user.uid,
-                    name = user.displayName.orDefault(),
-                    email = user.email.orDefault(),
-                    isEmailVerified = user.isEmailVerified,
-                    photo = user.photoUrl?.toString().orEmpty(),
-                )
+                return user.toUserModel()
             } else {
                 throw NoUserException()
             }

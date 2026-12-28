@@ -5,13 +5,15 @@
 - **`getUserProfile` calls `user.reload()` first**, so an email verified in a browser shows up. `FirebaseNetworkException` is ignored (keeps the cached user). `FirebaseAuthInvalidUserException` (deleted or disabled elsewhere) → `NoUserException` → logout.
 - **The info block waits for the first load.** While `profile == null`, a spinner replaces the name, email and verified status, so "not verified" no longer flashes. Unverified shows `VerifyEmailCard` (with a "Send link" button). Verified shows `VerifiedLabel` (green, not tappable). Both are in `profile/component/ProfileVerifyEmail.kt`.
 - **Reauth retry uses `PendingAction`** (`NONE / UPDATE_PASSWORD / UPDATE_EMAIL`). A save that throws `ReAuthenticateException` resets `isLoading` and opens the credentials sheet. `OnValidateCredentials` sets `isLoading = false` *before* re-dispatching the save, so the save's double-tap guard passes. There's no suspension in between, so no flicker. Firebase only asks when the last sign-in isn't recent.
-- **The credentials sheet asks for the password only.** The email comes from `profile.email`. The password is cleared on open, on close and after success.
+- **The credentials sheet asks for the password only.** The email comes from `profile.email`. A wrong password or no internet shows the same friendly messages as the delete sheet. The password is cleared on open, on close and after success.
 - **Double-tap guard:** every save returns early if `isLoading`, and sets it before `launch` (same as Add).
 - **Validation happens in the VM before Firebase:** blank name, blank new password, mismatched re-enter, and new email that's blank, invalid (`Patterns`) or the same as the current one. Blank reauth password too. Errors show under the field, clear on typing, and reset when a sheet opens. Strings come from `strings.xml` via `@ApplicationContext`, like `AuthViewModel`.
 - **Delete account is 2 steps:**
   - Info dialog (`CustomAlertDialog`, red Continue).
   - Then `DeleteAccountSheet`: password plus `SlideToConfirm`.
   - The password doubles as the reauth that `user.delete()` requires, so there's no separate credentials sheet.
+  - Google-only users choose their Google account again instead of typing a password. That reauthenticates, so a different account is refused, and keeps the ID token in `googleIdToken` to unlock the slider. The slide reauthenticates again with that token before any data is deleted, so an expired token deletes nothing.
+  - A wrong password or no internet shows a friendly message (`error_wrong_password`, `error_no_internet`).
 - **`SlideToConfirm` gotcha:** the drag offset is a plain `mutableFloatStateOf` updated synchronously. An earlier version used `Animatable.snapTo` launched per drag delta, and the queued snaps cancelled the release animation. The thumb then stuck at ~98% and `onConfirm` never ran. Don't go back to that.
   - Release at ≥80% confirms, with haptic feedback.
   - It's locked while the password is blank or while loading.
@@ -29,5 +31,6 @@
 - **The photo stays local on purpose.** It's a gallery `content://` URI saved as the Auth `photoUrl`. Firebase Storage would need a paid plan, so the photo doesn't follow the user to other devices.
 - **Email links use `context.packageName`** in the shared `actionCodeSettings`, which carries the `.debug` suffix on debug builds. It used to be hardcoded to `.debug`, so release links opened the wrong app. `BuildConfig` isn't enabled in this project.
 - **Header (option A):** a 180dp banner of the photo, `blur(24.dp)` (Android 12+ only; older versions show it unblurred), with a 128dp avatar overlapping it. Tapping the avatar opens `FullScreenDialog` with `ContentScale.Fit`. No photo or a failed load → `Person` icon. The only overlay button is Back; Edit is a row now.
+- **Update password and Update email are hidden for Google-only users** (`UserModel.hasPassword`), and appear only once the profile has loaded. The delete dialog also waits for the profile.
 - **Rows** (`ProfileButtons.kt`): `ListItem`s under two `SectionLabel`s. "Profile" has Edit profile. "Account Management" has password, email, sign out and delete (delete in `colorScheme.error`), with a divider between every row. Sign out asks for confirmation first. Every sheet uses the same layout (title, text, 24dp padding) and ends with `ProfileSheetButton`.
 - **Known gap:** if the connection drops after the delete's reauth succeeds, `batch.commit().await()` can hang and the loading state stays up (same offline gap as Add).

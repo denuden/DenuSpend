@@ -2,7 +2,8 @@ package com.gmail.vondenuelle.denuspend.ui.auth.screen
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -47,6 +48,7 @@ import com.gmail.vondenuelle.denuspend.ui.auth.AuthScreenState
 import com.gmail.vondenuelle.denuspend.ui.auth.AuthViewModel
 import com.gmail.vondenuelle.denuspend.ui.auth.components.AuthGlowButton
 import com.gmail.vondenuelle.denuspend.ui.auth.components.AuthHeader
+import com.gmail.vondenuelle.denuspend.ui.auth.components.SocialSignInButtons
 import com.gmail.vondenuelle.denuspend.ui.common.components.AppTextField
 import com.gmail.vondenuelle.denuspend.ui.common.dialog.ErrorDialog
 import com.gmail.vondenuelle.denuspend.ui.common.dialog.LoadingDialog
@@ -82,6 +84,11 @@ fun RegisterScreen(
         showDialog = state.isSigningUp
     ) { }
 
+    LoadingDialog(
+        text = stringResource(R.string.login_loading),
+        showDialog = state.isGoogleSigningIn
+    ) { }
+
 
     ErrorDialog(
         text = error,
@@ -101,6 +108,7 @@ fun RegisterScreenContent(
     onEvent: (AuthScreenEvents) -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
+    val context = LocalContext.current // the Activity, for the Google picker
     val onRegister = {
         onEvent(AuthScreenEvents.OnRegisterWithEmailAndPassword(RegisterRequest(
             name = state.name,
@@ -172,18 +180,24 @@ fun RegisterScreenContent(
             AuthGlowButton(
                 text = stringResource(R.string.register_btn_create),
                 onClick = onRegister,
+                enabled = !state.isBusy,
                 modifier = Modifier.padding(top = 24.dp)
             )
 
             // =============== OTHER SIGN INS
-            // Hidden until Google, Facebook and phone sign-in are built; uncomment both lines to show them again
-            // Spacer(modifier = Modifier.height(24.dp))
-            // SocialSignInButtons()
+            // Google only. Facebook and phone sign-in aren't built yet.
+            Spacer(modifier = Modifier.height(24.dp))
+            SocialSignInButtons(
+                enabled = !state.isBusy,
+                onGoogleClick = { onEvent(AuthScreenEvents.OnLoginWithGoogle(context)) }
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // Wraps to a second line on small screens with large text, instead of breaking the link mid-word
+            FlowRow(
+                horizontalArrangement = Arrangement.Center,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.register_navigate_to_login))
                 TextButton(

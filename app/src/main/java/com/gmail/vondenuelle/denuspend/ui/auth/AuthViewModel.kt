@@ -52,6 +52,7 @@ class AuthViewModel @Inject constructor(
     fun onEvent(event: AuthScreenEvents) {
         when (event) {
             is AuthScreenEvents.OnLoginWithEmailAndPassword -> {
+                if (_stateFlow.value.isBusy) return
                 val emailError = emailError(event.request.email)
                 val passwordError = passwordError(event.request.password, checkLength = false)
                 _stateFlow.update { it.copy(emailError = emailError, passwordError = passwordError) }
@@ -81,7 +82,33 @@ class AuthViewModel @Inject constructor(
                 }
             }
 
+            is AuthScreenEvents.OnLoginWithGoogle -> {
+                if (_stateFlow.value.isBusy) return
+                _stateFlow.update { it.copy(isGoogleSigningIn = true) }
+
+                viewModelScope.launch {
+                    try {
+                        val user = repository.loginWithGoogle(event.activity)
+                        // Null means the user closed the picker, so stay on this screen
+                        if (user != null) {
+                            profileRepository.syncUserDoc()
+                            _stateFlow.update { it.copy(userModel = user) }
+                            val name = user.name.takeUnless { it.isBlank() || it == "---" } ?: user.email
+                            sendEvent(OneTimeEvents.ShowToast(context.getString(R.string.login_toast_google, name)))
+                            // Still busy on purpose: AppRoot checks the wallet setup, then leaves this screen
+                            sendEvent(OneTimeEvents.OnLoginOrRegisterCompleted)
+                        } else {
+                            _stateFlow.update { it.copy(isGoogleSigningIn = false) }
+                        }
+                    } catch (e: Exception) {
+                        _stateFlow.update { it.copy(isGoogleSigningIn = false) }
+                        onError(e)
+                    }
+                }
+            }
+
             is AuthScreenEvents.OnRegisterWithEmailAndPassword -> {
+                if (_stateFlow.value.isBusy) return
                 val nameError = if (event.request.name.isBlank()) context.getString(R.string.error_name_required) else ""
                 val emailError = emailError(event.request.email)
                 val passwordError = passwordError(event.request.password, checkLength = true)

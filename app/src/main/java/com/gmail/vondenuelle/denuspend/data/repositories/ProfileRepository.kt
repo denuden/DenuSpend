@@ -1,5 +1,6 @@
 package com.gmail.vondenuelle.denuspend.data.repositories
 
+import android.content.Context
 import androidx.datastore.core.DataStore
 import com.gmail.vondenuelle.denuspend.data.remote.error.CannotUpdateDetailsException
 import com.gmail.vondenuelle.denuspend.data.remote.error.InvalidCredentialsException
@@ -62,6 +63,17 @@ class ProfileRepository @Inject constructor(
                 password = request.password.trim()
             )
         )
+        dataStore.updateData {
+            UserPreferences()
+        }
+        profileService.logout()
+    }
+
+    suspend fun reauthenticateWithGoogle(activity: Context): String? =
+        profileService.reauthenticateWithGoogle(activity)
+
+    suspend fun deleteAccountWithGoogle(idToken: String) {
+        profileService.deleteAccountWithGoogle(idToken)
         dataStore.updateData {
             UserPreferences()
         }

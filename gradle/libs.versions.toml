@@ -32,6 +32,8 @@ paging = "3.3.2"
 palette = "1.0.0"
 googleServices = "4.4.4"
 firebaseBom = "34.9.0"
+credentials = "1.5.0"
+googleid = "1.1.1"
 appcompat = "1.7.1"
 charts = "0.1.10" #kotlin version below 2.2.10
 
@@ -118,6 +120,11 @@ firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
 firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
 firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics" }
 firebase-pnv = { group = "com.google.firebase", name = "firebase-pnv"  }
+
+#Google sign-in
+androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
+androidx-credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
+googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
 
 #Charts
 charts = { group = "io.github.ehsannarmani", name = "compose-charts", version.ref = "charts" }

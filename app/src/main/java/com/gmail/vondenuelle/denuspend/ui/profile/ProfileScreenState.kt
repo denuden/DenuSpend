@@ -30,6 +30,8 @@ data class ProfileScreenState(
 
     val emailError: String = "",
     val password: String = "",
+    // Set once a Google-only user has confirmed their account in the delete sheet
+    val googleIdToken: String = "",
     val passwordError: String = "",
 
     val newPassword: String = "",

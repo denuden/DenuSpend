@@ -18,6 +18,10 @@ data class AuthScreenState(
 
     val isSigningIn : Boolean = false,
     val isSigningUp : Boolean = false,
+    val isGoogleSigningIn : Boolean = false,
     val userModel : UserModel? = null,
 
-)
+) {
+    // Any sign-in running. Both buttons are off then, so a second one can't start.
+    val isBusy : Boolean get() = isSigningIn || isSigningUp || isGoogleSigningIn
+}

@@ -1,5 +1,6 @@
 package com.gmail.vondenuelle.denuspend.data.repositories
 
+import android.content.Context
 import androidx.datastore.core.DataStore
 import com.gmail.vondenuelle.denuspend.data.remote.models.auth.request.EmailRequest
 import com.gmail.vondenuelle.denuspend.data.remote.services.auth.AuthService
@@ -29,6 +30,21 @@ class AuthRepository @Inject constructor(
                 password = request.password.trim()
             )
         )
+        dataStore.updateData {
+            UserPreferences(
+                uid = user.uid,
+                name = user.name,
+                email = user.email,
+                photo = user.photo,
+                isEmailVerified = user.isEmailVerified
+            )
+        }
+        return user
+    }
+
+    // Null when the user closed the Google picker
+    suspend fun loginWithGoogle(activity: Context): UserModel? {
+        val user = authService.loginWithGoogle(activity) ?: return null
         dataStore.updateData {
             UserPreferences(
                 uid = user.uid,

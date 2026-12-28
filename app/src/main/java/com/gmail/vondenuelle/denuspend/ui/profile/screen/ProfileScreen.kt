@@ -214,7 +214,7 @@ fun ProfileScreen(
             viewModel.onEvent(ProfileScreenEvents.OnShowDeleteAccountDialog(false))
         },
         onConfirmation = {
-            //continue to the password + slide sheet
+            //continue to the password (or Google account) + slide sheet
             viewModel.onEvent(ProfileScreenEvents.OnShowDeleteConfirmSheet(true))
         },
         dialogTitle = stringResource(R.string.profile_dialog_delete_title),
@@ -225,7 +225,7 @@ fun ProfileScreen(
         confirmColor = MaterialTheme.colorScheme.error,
     )
 
-    // Delete step 2: password + slide to confirm
+    // Delete step 2: password (or Google account) + slide to confirm
     ModalBottomSheetDialog(
         showDialog = state.showDeleteConfirmSheet,
         onDismissRequest = {
@@ -237,6 +237,11 @@ fun ProfileScreen(
             password = state.password,
             onPasswordChange = {
                 viewModel.onEvent(ProfileScreenEvents.OnChangePassword(it))
+            },
+            hasPassword = state.profile?.hasPassword ?: true,
+            isGoogleConfirmed = state.googleIdToken.isNotEmpty(),
+            onConfirmWithGoogle = {
+                viewModel.onEvent(ProfileScreenEvents.OnConfirmWithGoogle(context))
             },
             isLoading = state.isLoading,
             onConfirm = {
@@ -342,10 +347,15 @@ fun ProfileScreenContent(
                 modifier = Modifier
                     .fillMaxHeight()
                     .padding(top = 16.dp),
+                // Rows that need a password wait for the profile, so they never flash for Google-only users
+                hasPassword = state.profile?.hasPassword == true,
                 onEditProfile = { onEvent(ProfileScreenEvents.OnShowEditDialog(true)) },
                 onUpdatePassword = { onEvent(ProfileScreenEvents.OnShowUpdatePasswordDialog(true)) },
                 onUpdateEmail = { onEvent(ProfileScreenEvents.OnShowUpdateEmailDialog(true)) },
-                onDeleteAccount = { onEvent(ProfileScreenEvents.OnShowDeleteAccountDialog(true)) },
+                onDeleteAccount = {
+                    // The delete sheet depends on the loaded profile (email, password or Google)
+                    if (profile != null) onEvent(ProfileScreenEvents.OnShowDeleteAccountDialog(true))
+                },
                 onSignOut = { onEvent(ProfileScreenEvents.OnShowSignOutDialog(true)) }
             )
         }
