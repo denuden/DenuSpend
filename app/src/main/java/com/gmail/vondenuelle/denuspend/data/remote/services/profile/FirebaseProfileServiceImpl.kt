@@ -27,6 +27,8 @@ import com.gmail.vondenuelle.denuspend.data.remote.services.transaction.Firebase
 import com.gmail.vondenuelle.denuspend.data.remote.services.wallet.FirebaseWalletServiceImpl.Companion.WALLETS
 import com.gmail.vondenuelle.denuspend.data.remote.services.wallet.FirebaseWalletServiceImpl.Companion.WALLET_MOVEMENTS
 import com.gmail.vondenuelle.denuspend.data.remote.services.wallet.FirebaseWalletServiceImpl.Companion.RECURRING_CHARGES
+import com.gmail.vondenuelle.denuspend.data.storage.LocalDataCleaner
+import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseException
 import com.google.firebase.Timestamp
 import com.google.firebase.FirebaseNetworkException
@@ -42,10 +44,15 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Date
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,6 +62,7 @@ class FirebaseProfileServiceImpl @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
     private val firebaseFireStore: FirebaseFirestore,
     private val googleAccountPicker: GoogleAccountPicker,
+    private val localDataCleaner: LocalDataCleaner,
     @ApplicationContext private val context: Context,
 ) : ProfileService {
     // Email links open this build's app. packageName already has the ".debug" suffix on debug builds.
@@ -71,6 +79,7 @@ class FirebaseProfileServiceImpl @Inject constructor(
         const val NAME = "name"
         const val EMAIL = "email"
         const val CREATED_AT = "createdAt"
+        private const val DELETE_TIMEOUT_MS = 15_000L
     }
 
     /**
@@ -263,7 +272,11 @@ class FirebaseProfileServiceImpl @Inject constructor(
             deleteUserData(user.uid)
             // Before the delete, which signs out and closes the screen (that would cancel this)
             googleAccountPicker.forgetAccount()
-            user.delete().await()
+            // The delete signs out, which closes the screen and would cancel the clean-up on the phone
+            withContext(NonCancellable) {
+                user.delete().await()
+                localDataCleaner.onAccountDeleted()
+            }
         } catch (_: FirebaseAuthInvalidCredentialsException) {
             throw InvalidCredentialsException(context.getString(R.string.error_wrong_password))
         } catch (_: FirebaseNetworkException) {
@@ -283,39 +296,40 @@ class FirebaseProfileServiceImpl @Inject constructor(
 
     // Deletes every daily_history day (plus its transactions subcollection), every monthly_history month, every top-level transaction, every wallet and wallet movement, users/{uid} and allowance_templates/{uid}.
     // A Firestore batch holds at most 500 writes, so the deletes are committed in chunks.
+    // Read from the server only: offline, the phone's copy could miss records, and those would stay online for good.
     private suspend fun deleteUserData(uid: String) {
         val refs = mutableListOf<DocumentReference>()
 
         val days = firebaseFireStore.collection(DAILY_HISTORY)
             .whereEqualTo(USER_ID, uid)
-            .get().await()
+            .get(Source.SERVER).awaitOnline()
         for (day in days.documents) {
-            val dayTransactions = day.reference.collection(TRANSACTION).get().await()
+            val dayTransactions = day.reference.collection(TRANSACTION).get(Source.SERVER).awaitOnline()
             refs += dayTransactions.documents.map { it.reference }
             refs += day.reference
         }
 
         val months = firebaseFireStore.collection(MONTHLY_HISTORY)
             .whereEqualTo(USER_ID, uid)
-            .get().await()
+            .get(Source.SERVER).awaitOnline()
         refs += months.documents.map { it.reference }
 
         val transactions = firebaseFireStore.collection(TRANSACTION)
             .whereEqualTo(USER_ID, uid)
-            .get().await()
+            .get(Source.SERVER).awaitOnline()
         refs += transactions.documents.map { it.reference }
 
         val wallets = firebaseFireStore.collection(WALLETS)
             .whereEqualTo(USER_ID, uid)
-            .get().await()
+            .get(Source.SERVER).awaitOnline()
         refs += wallets.documents.map { it.reference }
         val walletMovements = firebaseFireStore.collection(WALLET_MOVEMENTS)
             .whereEqualTo(USER_ID, uid)
-            .get().await()
+            .get(Source.SERVER).awaitOnline()
         refs += walletMovements.documents.map { it.reference }
         val recurringCharges = firebaseFireStore.collection(RECURRING_CHARGES)
             .whereEqualTo(USER_ID, uid)
-            .get().await()
+            .get(Source.SERVER).awaitOnline()
         refs += recurringCharges.documents.map { it.reference }
         refs += firebaseFireStore.collection(USERS).document(uid)
         refs += firebaseFireStore.collection(ALLOWANCE_TEMPLATES_COLLECTION).document(uid)
@@ -323,8 +337,20 @@ class FirebaseProfileServiceImpl @Inject constructor(
         refs.chunked(500).forEach { chunk ->
             val batch = firebaseFireStore.batch()
             chunk.forEach { batch.delete(it) }
-            batch.commit().await()
+            batch.commit().awaitOnline()
         }
+    }
+
+    // Offline, Firestore never finishes a write, so waiting stops after 15s. The user can try again: deleting twice is safe.
+    private suspend fun <T> Task<T>.awaitOnline(): T {
+        val done = try {
+            // In a list, because a finished write's own result is null
+            withTimeoutOrNull(DELETE_TIMEOUT_MS) { listOf(await()) }
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code != FirebaseFirestoreException.Code.UNAVAILABLE) throw e
+            null
+        }
+        return (done ?: throw Exception(context.getString(R.string.error_delete_connection_lost))).first()
     }
 
     override suspend fun reauthenticateUser(request: LoginRequest) {

@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,7 +30,8 @@ class MediaPickerHelperCompose(
         takePictureLauncher.launch(cameraUri)
     }
 
-    private fun openPhotoPicker() {
+    // Android's own picker only hands over the photo that was picked, so it needs no permission
+    fun openPhotoPicker() {
         photoPickerLauncher.launch(
             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
         )
@@ -44,35 +44,6 @@ class MediaPickerHelperCompose(
     }
 
 
-    // Check camera permissions and open photo picker
-    fun checkPermissionsAndOpenPhotoPicker() {
-        //api 33 above
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            if (hasReadMediaImagesPermission()) {
-                openPhotoPicker()
-            } else {
-                permissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.READ_MEDIA_IMAGES,
-                        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-                    )
-                )
-            }
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (hasReadMediaImagesPermission()) {
-                openPhotoPicker()
-            } else {
-                permissionLauncher.launch(arrayOf(Manifest.permission.READ_MEDIA_IMAGES))
-            }
-        } else {
-            if (hasReadExternalStoragePermission()) {
-                openPhotoPicker()
-            } else {
-                permissionLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE))
-            }
-        }
-    }
-
     // Check if CAMERA permission is granted
     private fun hasCameraPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
@@ -80,50 +51,4 @@ class MediaPickerHelperCompose(
             Manifest.permission.CAMERA
         ) == PackageManager.PERMISSION_GRANTED
     }
-
-    // Check if READ_EXTERNAL_STORAGE is granted (for Android 12 and below)
-    private fun hasReadExternalStoragePermission(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return true // Not needed for Android 13+
-        return ContextCompat.checkSelfPermission(
-            appContext,
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-
-    // Check if READ_MEDIA_IMAGES permission is granted (for Android 13+)
-    private fun hasReadMediaImagesPermission(): Boolean {
-        return when {
-            // Android 14 (API 34) and above: partial access via user-selected photos/videos
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> {
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-                ) == PackageManager.PERMISSION_GRANTED
-            }
-
-            // Android 13 (API 33): full access via READ_MEDIA_IMAGES or READ_MEDIA_VIDEO
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
-                val hasImages = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.READ_MEDIA_IMAGES
-                ) == PackageManager.PERMISSION_GRANTED
-
-                val hasVideos = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.READ_MEDIA_VIDEO
-                ) == PackageManager.PERMISSION_GRANTED
-
-                hasImages || hasVideos
-            }
-
-            // Android 12 and below: legacy READ_EXTERNAL_STORAGE
-            else -> {
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.READ_EXTERNAL_STORAGE
-                ) == PackageManager.PERMISSION_GRANTED
-            }
-        }
-    }
-
 }

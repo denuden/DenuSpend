@@ -20,7 +20,9 @@
   - It springs back when `isLoading` returns to false, for example after a wrong password.
 - **Delete order matters** (`FirebaseProfileServiceImpl.deleteAccount`): reauth → `deleteUserData(uid)` → `user.delete()`. Data goes first, because once the user is gone the security rules block the deletes.
   - `deleteUserData` deletes `daily_history` where `userId == uid`, each day's `transactions` subcollection, top-level `transactions` where `userId == uid`, `monthly_history` where `userId == uid`, `allowance_templates/{uid}`, `wallets`, `wallet_movements` and `recurring_charges` where `userId == uid`, and `users/{uid}`. A new per-user collection must be added here.
-  - It uses batches of ≤500.
+  - It uses batches of ≤500, and reads from the server only (`Source.SERVER`): offline, the phone's copy could miss records and leave them online.
+  - Each step waits at most 15s (`awaitOnline`), then says the connection was lost. A queued batch may still finish later; trying again is safe.
+  - **The copy on the phone** (`LocalDataCleaner`): camera photos and cached images go right after `user.delete()`, in `NonCancellable` because the sign-out closes the screen. Firestore's offline copy can only be cleared before Firestore is used, so a marker file makes the next signed-out app start call `clearPersistence()`. It's skipped while someone is signed in, or it would drop their unsynced saves. Photos saved to the gallery (DCIM/Denuspend) stay: they're the user's.
   - It isn't atomic: if `user.delete()` fails afterwards, the account remains with no data, and a retry is safe.
   - The rules must allow the owner to delete `daily_history` docs and their subdocs.
 - **`users/{uid}` doc:** `syncUserDoc()` does set + merge with `name`, `email` and `createdAt` (from Auth `metadata.creationTimestamp`, so backfilled accounts get the real sign-up date).
@@ -33,4 +35,6 @@
 - **Header (option A):** a 180dp banner of the photo, `blur(24.dp)` (Android 12+ only; older versions show it unblurred), with a 128dp avatar overlapping it. Tapping the avatar opens `FullScreenDialog` with `ContentScale.Fit`. No photo or a failed load → `Person` icon. The only overlay button is Back; Edit is a row now.
 - **Update password and Update email are hidden for Google-only users** (`UserModel.hasPassword`), and appear only once the profile has loaded. The delete dialog also waits for the profile.
 - **Rows** (`ProfileButtons.kt`): `ListItem`s under two `SectionLabel`s. "Profile" has Edit profile. "Account Management" has password, email, sign out and delete (delete in `colorScheme.error`), with a divider between every row. Sign out asks for confirmation first. Every sheet uses the same layout (title, text, 24dp padding) and ends with `ProfileSheetButton`.
-- **Known gap:** if the connection drops after the delete's reauth succeeds, `batch.commit().await()` can hang and the loading state stays up (same offline gap as Add).
+- **Photo picker needs no permission** (`MediaPickerHelperCompose.openPhotoPicker`); only the camera asks. After a reinstall, an old gallery photo can't be read anymore and shows the person icon.
+- **About section:** Privacy Policy and Terms rows (`LegalLinks.kt` has the URLs, also shown under Login and Register).
+- **Short screens:** under 640 dp of height (divided by the text size), `ProfileScreenContent` scrolls as a whole and `ProfileButtons` stops scrolling by itself. Taller screens keep the header fixed.

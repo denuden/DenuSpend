@@ -44,8 +44,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import com.gmail.vondenuelle.denuspend.data.remote.models.auth.request.LoginRequest
+import com.gmail.vondenuelle.denuspend.data.remote.services.auth.emailLinkErrorRes
 import com.gmail.vondenuelle.denuspend.data.storage.UserPreferences
 import com.gmail.vondenuelle.denuspend.ui.auth.AuthScreenEvents
 import com.gmail.vondenuelle.denuspend.ui.common.components.AppTextField
@@ -54,10 +56,10 @@ import com.google.firebase.auth.ActionCodeResult
 import com.google.firebase.auth.ActionCodeUrl
 import com.google.firebase.auth.FirebaseAuth
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
-import androidx.core.net.toUri
 
 
 @AndroidEntryPoint
@@ -70,7 +72,6 @@ class EmailActionActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val uri = intent?.getStringExtra(URI)
-        Log.d("gwgw", uri.toString())
 
         setContent {
             DenuSpendTheme {
@@ -92,7 +93,7 @@ class EmailActionActivity : ComponentActivity() {
                             finish()
                         }
                     } else {
-                        Text("No action link found")
+                        Text(stringResource(R.string.error_link_generic))
                     }
                 }
             }
@@ -133,73 +134,63 @@ fun AuthActionScreen(
         when (mode) {
             "verifyEmail" -> {
                 LaunchedEffect(Unit) {
-                    firebaseAuth.applyActionCode(oobCode.orEmpty())
-                        .addOnCompleteListener { task ->
-                            if (task.isSuccessful) {
-                                scope.launch {
-                                    dataStore.updateData {
-                                        it.copy(isEmailVerified = true)
-                                    }
-                                    //Reload current user in cache to update email verified
-                                    firebaseAuth.currentUser!!.reload().await()
-                                }
-
-                                Toast.makeText(context, "Email verified!", Toast.LENGTH_SHORT)
-                                    .show()
-                            } else {
-                                Toast.makeText(context, "Verification failed", Toast.LENGTH_SHORT)
-                                    .show()
-                            }
-                            onComplete()
-                        }
+                    val message = try {
+                        firebaseAuth.applyActionCode(oobCode.orEmpty()).await()
+                        refreshVerified(firebaseAuth, dataStore)
+                        R.string.email_link_verified
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        emailLinkErrorRes(e)
+                    }
+                    Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
+                    onComplete()
                 }
-                Column(
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                ) {
-                    ContainedLoadingIndicator()
-                    Spacer(modifier = Modifier.padding(6.dp))
-                    Text("Verifying your email…")
-                }
+                EmailLinkProgress()
             }
 
             "verifyAndChangeEmail" -> {
                 LaunchedEffect(Unit) {
-                    firebaseAuth.applyActionCode(oobCode.orEmpty())
-                        .addOnCompleteListener { task ->
-                            if (task.isSuccessful) {
-                                scope.launch {
-                                    dataStore.updateData {
-                                        it.copy(isEmailVerified = true)
-                                    }
-                                    //Reload current user in cache to update email verified
-                                    firebaseAuth.currentUser!!.reload().await()
-                                }
-
-                                Toast.makeText(context, "Email verified!", Toast.LENGTH_SHORT)
-                                    .show()
-                                onComplete()
-                            } else {
-                                Toast.makeText(context, "Verification failed", Toast.LENGTH_SHORT)
-                                    .show()
-                            }
-                        }
+                    val message = try {
+                        firebaseAuth.applyActionCode(oobCode.orEmpty()).await()
+                        refreshVerified(firebaseAuth, dataStore)
+                        R.string.email_link_changed
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        emailLinkErrorRes(e)
+                    }
+                    Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
+                    onComplete()
                 }
-                Column(
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                ) {
-                    ContainedLoadingIndicator()
-                    Spacer(modifier = Modifier.padding(6.dp))
-                    Text("Verifying your email…")
-                }
+                EmailLinkProgress()
             }
 
             "resetPassword" -> {
                 var newPassword by remember { mutableStateOf("") }
                 var passwordError by remember { mutableStateOf("") }
+                var isSaving by remember { mutableStateOf(false) }
+                val onReset = {
+                    // Trimmed like Login does, or a space at the end would lock the user out
+                    val password = newPassword.trim()
+                    if (password.isEmpty()) {
+                        passwordError = context.getString(R.string.error_password_required)
+                    } else if (!isSaving) {
+                        isSaving = true
+                        scope.launch {
+                            try {
+                                firebaseAuth.confirmPasswordReset(oobCode.orEmpty(), password).await()
+                                Toast.makeText(context, context.getString(R.string.email_link_password_reset), Toast.LENGTH_LONG).show()
+                                onComplete()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                passwordError = context.getString(emailLinkErrorRes(e))
+                            }
+                            isSaving = false
+                        }
+                    }
+                }
 
                 Column {
                     Box(
@@ -225,6 +216,7 @@ fun AuthActionScreen(
                             value = newPassword,
                             onValueChange = {
                                 newPassword = it
+                                passwordError = ""
                             },
                             label = stringResource(R.string.lbl_new_password),
                             placeholder = stringResource(R.string.hint_password_reset),
@@ -232,48 +224,13 @@ fun AuthActionScreen(
                             error = passwordError,
                             isPassword = true,
                             imeAction = ImeAction.Done,
-                            onImeAction = {
-                                    firebaseAuth.confirmPasswordReset(oobCode.orEmpty(), newPassword)
-                                        .addOnCompleteListener { task ->
-                                            if (task.isSuccessful) {
-                                                Toast.makeText(
-                                                    context,
-                                                    "Password reset successful",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                                onComplete()
-                                            } else {
-                                                Toast.makeText(
-                                                    context,
-                                                    "Password reset failed",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                        }
-                            },
+                            onImeAction = { onReset() },
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
-                            onClick = {
-                                firebaseAuth.confirmPasswordReset(oobCode.orEmpty(), newPassword)
-                                    .addOnCompleteListener { task ->
-                                        if (task.isSuccessful) {
-                                            Toast.makeText(
-                                                context,
-                                                "Password reset successful",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                            onComplete()
-                                        } else {
-                                            Toast.makeText(
-                                                context,
-                                                "Password reset failed: ${task.exception?.localizedMessage}",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
-                            },
+                            onClick = { onReset() },
+                            enabled = !isSaving,
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.extraLarge,
                             elevation = ButtonDefaults.buttonElevation(0.dp),
@@ -292,7 +249,7 @@ fun AuthActionScreen(
             }
 
             else -> {
-                Text("Unhandled action mode")
+                Text(stringResource(R.string.error_link_generic))
             }
         }
     }
@@ -300,3 +257,30 @@ fun AuthActionScreen(
 
 }
 
+// Best effort: the link already worked. The user may be signed out, and changing the email ends the session,
+// so the app asks to sign in again the next time it loads the profile.
+private suspend fun refreshVerified(firebaseAuth: FirebaseAuth, dataStore: DataStore<UserPreferences>) {
+    try {
+        val user = firebaseAuth.currentUser ?: return
+        user.reload().await()
+        dataStore.updateData { it.copy(isEmailVerified = user.isEmailVerified) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e("EmailActionActivity", "refreshVerified failed", e)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EmailLinkProgress() {
+    Column(
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+    ) {
+        ContainedLoadingIndicator()
+        Spacer(modifier = Modifier.padding(6.dp))
+        Text(stringResource(R.string.email_link_verifying))
+    }
+}
