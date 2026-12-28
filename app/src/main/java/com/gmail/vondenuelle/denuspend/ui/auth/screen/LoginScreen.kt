@@ -42,8 +42,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavOptions
 import com.gmail.vondenuelle.denuspend.R
 import com.gmail.vondenuelle.denuspend.data.remote.models.auth.request.LoginRequest
-import com.gmail.vondenuelle.denuspend.navigation.toNavOptions
 import com.gmail.vondenuelle.denuspend.navigation.NavigationScreens
+import com.gmail.vondenuelle.denuspend.navigation.toNavOptions
 import com.gmail.vondenuelle.denuspend.ui.auth.AuthScreenEvents
 import com.gmail.vondenuelle.denuspend.ui.auth.AuthScreenState
 import com.gmail.vondenuelle.denuspend.ui.auth.AuthViewModel
@@ -51,6 +51,7 @@ import com.gmail.vondenuelle.denuspend.ui.auth.components.AuthGlowButton
 import com.gmail.vondenuelle.denuspend.ui.auth.components.AuthHeader
 import com.gmail.vondenuelle.denuspend.ui.auth.components.SocialSignInButtons
 import com.gmail.vondenuelle.denuspend.ui.common.components.AppTextField
+import com.gmail.vondenuelle.denuspend.ui.common.components.LegalLinks
 import com.gmail.vondenuelle.denuspend.ui.common.dialog.ErrorDialog
 import com.gmail.vondenuelle.denuspend.ui.common.dialog.LoadingDialog
 import com.gmail.vondenuelle.denuspend.ui.theme.DenuSpendTheme
@@ -222,6 +223,7 @@ fun LoginScreenContent(
                     )
                 }
             }
+            LegalLinks()
         }
     }
 }
