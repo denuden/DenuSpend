@@ -343,11 +343,11 @@ class FirebaseProfileServiceImpl @Inject constructor(
             } else {
                 throw NoUserException()
             }
-        } catch (e: FirebaseAuthInvalidCredentialsException) {
+        } catch (_: FirebaseAuthInvalidCredentialsException) {
             // Firebase-specific errors
-            throw InvalidCredentialsException(
-                e.localizedMessage ?: "Invalid credentials"
-            )
+            throw InvalidCredentialsException(context.getString(R.string.error_wrong_password))
+        } catch (_: FirebaseNetworkException) {
+            throw Exception(context.getString(R.string.error_no_internet))
         } catch (e: Exception) {
             // rethrow error for custom exceptions
             throw e
