@@ -5,11 +5,11 @@ import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.gmail.vondenuelle.denuspend.R
 
 @Composable
 fun rememberMediaPickerHelper(
@@ -45,17 +45,6 @@ fun rememberMediaPickerHelper(
 
         val cameraGranted = permissions[Manifest.permission.CAMERA] ?: false
 
-        //if android 13 and above then get the permission, else just false
-        val readMediaGranted =
-            permissions[if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Manifest.permission.READ_MEDIA_IMAGES
-            } else {
-                false
-            }] ?: false
-
-        val readStorageGranted =
-            permissions[Manifest.permission.READ_EXTERNAL_STORAGE] ?: false
-
         when {
             cameraGranted -> {
                 val cameraUri = createCameraUri(context)
@@ -65,12 +54,8 @@ fun rememberMediaPickerHelper(
                 takePictureLauncher.launch(cameraUri)
             }
 
-            readMediaGranted || readStorageGranted -> photoPickerLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-
             else -> {
-                Toast.makeText(context, "Camera and storage access is needed. Go to settings and allow permissions.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.profile_toast_camera_needed), Toast.LENGTH_SHORT).show()
             }
         }
     }

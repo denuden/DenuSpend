@@ -1,6 +1,7 @@
 {
   "hosting": {
     "public": "denu-spend-public",
+    "cleanUrls": true,
     "ignore": [
       "firebase.json",
       "**/.*",

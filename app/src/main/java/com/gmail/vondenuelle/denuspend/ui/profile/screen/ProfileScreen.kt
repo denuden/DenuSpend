@@ -1,12 +1,15 @@
 package com.gmail.vondenuelle.denuspend.ui.profile.screen
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.DeleteForever
@@ -23,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -138,7 +142,7 @@ fun ProfileScreen(
             mediaPickerHelper.checkPermissionsAndOpenCamera()
         },
         openPhotoPicker = {
-            mediaPickerHelper.checkPermissionsAndOpenPhotoPicker()
+            mediaPickerHelper.openPhotoPicker()
         }
     )
 
@@ -305,59 +309,67 @@ fun ProfileScreenContent(
     Surface(
         modifier = modifier.fillMaxSize()
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ProfileHeader(
-                photo = state.profile?.photo.orEmpty(),
-                onPopBackStack = {
-                    onEvent(ProfileScreenEvents.OnPopBackStack)
-                }
-            )
-
-            val profile = state.profile
-            if (profile == null) {
-                // First load: wait for the profile so "not verified" doesn't flash before the real status
-                CircularProgressIndicator(modifier = Modifier.padding(24.dp))
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = profile.name.ifEmpty { stringResource(R.string.profile_lbl_hello_user) },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
-                Text(
-                    text = profile.email,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        BoxWithConstraints {
+            // Landscape, small phones and large text: the header leaves no room for the rows, so the whole screen scrolls
+            val isShort = maxHeight / LocalDensity.current.fontScale < 640.dp
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = if (isShort) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            ) {
+                ProfileHeader(
+                    photo = state.profile?.photo.orEmpty(),
+                    onPopBackStack = {
+                        onEvent(ProfileScreenEvents.OnPopBackStack)
+                    }
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
-                if (profile.isEmailVerified) {
-                    VerifiedLabel()
+                val profile = state.profile
+                if (profile == null) {
+                    // First load: wait for the profile so "not verified" doesn't flash before the real status
+                    CircularProgressIndicator(modifier = Modifier.padding(24.dp))
                 } else {
-                    VerifyEmailCard(
-                        email = profile.email,
-                        onSendLink = { onEvent(ProfileScreenEvents.OnSendEmailVerification) }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = profile.name.ifEmpty { stringResource(R.string.profile_lbl_hello_user) },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
-                }
-            }
+                    Text(
+                        text = profile.email,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
 
-            ProfileButtons(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .padding(top = 16.dp),
-                // Rows that need a password wait for the profile, so they never flash for Google-only users
-                hasPassword = state.profile?.hasPassword == true,
-                onEditProfile = { onEvent(ProfileScreenEvents.OnShowEditDialog(true)) },
-                onUpdatePassword = { onEvent(ProfileScreenEvents.OnShowUpdatePasswordDialog(true)) },
-                onUpdateEmail = { onEvent(ProfileScreenEvents.OnShowUpdateEmailDialog(true)) },
-                onDeleteAccount = {
-                    // The delete sheet depends on the loaded profile (email, password or Google)
-                    if (profile != null) onEvent(ProfileScreenEvents.OnShowDeleteAccountDialog(true))
-                },
-                onSignOut = { onEvent(ProfileScreenEvents.OnShowSignOutDialog(true)) }
-            )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (profile.isEmailVerified) {
+                        VerifiedLabel()
+                    } else {
+                        VerifyEmailCard(
+                            email = profile.email,
+                            onSendLink = { onEvent(ProfileScreenEvents.OnSendEmailVerification) }
+                        )
+                    }
+                }
+
+                ProfileButtons(
+                    modifier = Modifier
+                        .then(if (isShort) Modifier else Modifier.fillMaxHeight())
+                        .padding(top = 16.dp),
+                    isScrollable = !isShort,
+                    // Rows that need a password wait for the profile, so they never flash for Google-only users
+                    hasPassword = state.profile?.hasPassword == true,
+                    onEditProfile = { onEvent(ProfileScreenEvents.OnShowEditDialog(true)) },
+                    onUpdatePassword = { onEvent(ProfileScreenEvents.OnShowUpdatePasswordDialog(true)) },
+                    onUpdateEmail = { onEvent(ProfileScreenEvents.OnShowUpdateEmailDialog(true)) },
+                    onDeleteAccount = {
+                        // The delete sheet depends on the loaded profile (email, password or Google)
+                        if (profile != null) onEvent(ProfileScreenEvents.OnShowDeleteAccountDialog(true))
+                    },
+                    onSignOut = { onEvent(ProfileScreenEvents.OnShowSignOutDialog(true)) }
+                )
+            }
         }
     }
 }

@@ -16,9 +16,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -36,10 +38,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gmail.vondenuelle.denuspend.R
+import com.gmail.vondenuelle.denuspend.ui.common.components.PRIVACY_POLICY_URL
+import com.gmail.vondenuelle.denuspend.ui.common.components.TERMS_URL
+import com.gmail.vondenuelle.denuspend.ui.common.components.openPage
 import com.gmail.vondenuelle.denuspend.ui.theme.DenuSpendTheme
 import com.gmail.vondenuelle.denuspend.utils.clickableDelayed
 
@@ -69,6 +76,7 @@ private fun ProfileButtonsPreview() {
 @Composable
 fun ProfileButtons(
     modifier: Modifier = Modifier,
+    isScrollable: Boolean = true, // false when the whole screen scrolls instead
     hasPassword: Boolean = true, // Google-only accounts have none, so the password and email rows are hidden
     onEditProfile: () -> Unit,
     onUpdatePassword: () -> Unit,
@@ -89,14 +97,16 @@ fun ProfileButtons(
         ),
     ) {
 
+        val uriHandler = LocalUriHandler.current
+        val context = LocalContext.current
         val scrollState = rememberScrollState()
-        val showFade = scrollState.canScrollForward
+        val showFade = isScrollable && scrollState.canScrollForward
 
         Box {
 
             Column(
                 modifier = Modifier
-                    .verticalScroll(scrollState)
+                    .then(if (isScrollable) Modifier.verticalScroll(scrollState) else Modifier)
                     .padding(horizontal = 8.dp, vertical = 16.dp)
             ) {
                 SectionLabel(stringResource(R.string.profile_section_profile))
@@ -133,6 +143,20 @@ fun ProfileButtons(
                     label = stringResource(R.string.profile_row_delete_account),
                     onClick = onDeleteAccount,
                     color = MaterialTheme.colorScheme.error
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+                SectionLabel(stringResource(R.string.profile_section_about))
+                ProfileRow(
+                    icon = Icons.Filled.PrivacyTip,
+                    label = stringResource(R.string.lbl_privacy_policy),
+                    onClick = { uriHandler.openPage(PRIVACY_POLICY_URL, context) }
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                ProfileRow(
+                    icon = Icons.Filled.Description,
+                    label = stringResource(R.string.lbl_terms),
+                    onClick = { uriHandler.openPage(TERMS_URL, context) }
                 )
 
                 // Extra bottom spacing improves scroll perception

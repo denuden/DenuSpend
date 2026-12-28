@@ -183,6 +183,8 @@
     <string name="profile_btn_send_link">Send link</string>
     <string name="profile_section_profile">Profile</string>
     <string name="profile_section_account">Account Management</string>
+    <string name="profile_section_about">About</string>
+    <string name="profile_toast_camera_needed">Allow the camera in Settings to take a photo.</string>
     <string name="profile_row_edit_profile">Edit profile</string>
     <string name="profile_row_update_password">Update your password</string>
     <string name="profile_row_update_email">Update your email</string>
@@ -700,8 +702,21 @@
     <string name="error_account_disabled">This account has been disabled.</string>
     <string name="error_invalid_inputs">Input fields are empty or invalid. Please make sure your inputs are correct</string>
     <string name="error_no_user_signed_in">No user is signed in</string>
+    <string name="error_delete_connection_lost">The connection was lost, so your account isn\'t deleted yet. Some records may already be gone. Try again when you\'re online.</string>
+    <string name="error_password_weak">Use at least 8 characters with an uppercase letter, a lowercase letter, a number and a special character.</string>
+    <string name="error_link_expired">This link is old or was already used. Ask for a new one in the app.</string>
+    <string name="error_link_generic">Couldn\'t open this link. Please try again.</string>
+    <string name="error_no_browser">No browser found to open this page.</string>
+
+<!--    EMAIL LINKS-->
+    <string name="email_link_verifying">Checking your link…</string>
+    <string name="email_link_verified">Email verified</string>
+    <string name="email_link_changed">Email changed. Sign in with your new email.</string>
+    <string name="email_link_password_reset">Password changed. You can sign in now.</string>
 
 <!--    GENERAL LABELS-->
+    <string name="lbl_privacy_policy">Privacy Policy</string>
+    <string name="lbl_terms">Terms of Use</string>
     <string name="lbl_loading">Loading…</string>
     <string name="lbl_ok">OK</string>
     <string name="lbl_cancel">Cancel</string>

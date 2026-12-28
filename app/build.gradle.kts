@@ -74,6 +74,10 @@ android {
     kotlinOptions {
         jvmTarget = "1.8"
     }
+    // Firebase's exception classes call Android code, which local unit tests don't have
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
     buildFeatures {
         compose = true
     }
@@ -126,29 +130,18 @@ dependencies {
 //    Hilt
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.navigation.compose)
-    implementation(libs.androidx.hilt.work)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
 //    serialization
     implementation(libs.kotlinx.serialization.json)
 
-//    work manager
-    implementation(libs.androidx.work)
 
 //    icons extended
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.material.icons.core)
 
-//    Room DB
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
-    implementation(libs.room.paging)
-    ksp(libs.room.compiler)
-
-//    Encryption
-    implementation(libs.bcrypt)
-    implementation(libs.androidx.security)
+//    Saved user info
     implementation(libs.datastore)
 
 //    Retrofit
@@ -170,10 +163,6 @@ dependencies {
 //    Shimmer
     implementation(libs.shimmer)
 
-//    Paging 3
-    implementation(libs.paging)
-    implementation(libs.paging.compose)
-
 //    Palette
     implementation(libs.palette)
 
@@ -181,7 +170,6 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
-    implementation(libs.firebase.analytics)
 //    implementation(libs.firebase.pnv)
 
 //    Google sign-in
